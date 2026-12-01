@@ -50,6 +50,16 @@ Design rules that follow:
 - Put stable content first (tool definitions, system instructions, reference documents), volatile content last (timestamps, request ids, user turn).
 - Keep tool definitions and their order stable across requests.
 - Track cache read and write token counts per request and alert on drops in hit rate.
+- Expect silent misses: changing any single tool definition invalidates the cached tool list, and a prefix below the minimum length is simply not cached, with no error.
+- Count cost from all usage fields. Where the provider reports cached tokens separately from regular input tokens, the request's real input is the sum of uncached, cache-read and cache-write tokens [3].
+
+### Keep tool results out of the context
+
+In a tool loop every request resends the tool definitions, instructions and all earlier tool results, so cost grows with each call. Two levers act on different parts of that payload [3], [10]:
+- **Caching** cuts the repeated stable prefix (tool definitions, instructions); start here, it is usually a one-line change.
+- **Programmatic tool calling** lets the model write a script that calls the tools inside a code-execution sandbox; only what the script prints reaches the model. It fits many independent lookups whose results are aggregated (for example scanning a list of records against a threshold) and helps little when the model must reason over each result before choosing the next call. Describe each tool's result format, because code has to parse it.
+
+A convention of this skill: measure input tokens per request before choosing a lever, so you know whether the stable prefix or the accumulated results dominate.
 
 Other providers offer similar prefix caching with different rules; check their documentation. Implementation detail: `../harness/prompt-caching-and-cost.md`, `../context-engineering/context-optimization/guide.md`.
 
@@ -60,6 +70,13 @@ Anthropic documents two starting strategies [4]: start with a fast, low-cost mod
 Further levers [4]:
 - Some models expose an effort or reasoning setting that trades quality for latency and cost within one model; tuning it is often cheaper than switching models.
 - Different steps can use different models; routing easy cases to smaller models is itself a documented workflow pattern [6].
+
+Effort versus model (conventions of this skill, consistent with [11]):
+- Effort sets how hard a model works, not what it knows. Work that stops early and unfinished suggests effort set too low; overthinking, invented extra tasks and slow answers suggest too high.
+- Diagnose before switching: if the model knew enough but did not try hard enough, raise effort; if it fails even at high effort, move to a more capable model.
+- Start every model at its default effort and move one level at a time; after switching models, start again from the default, since the same level name does not mean the same amount of work on another model.
+- When a new model or version ships, rerun existing tasks at lower effort; the same result may now be cheaper.
+- Choose the tier with a small eval of real examples, starting from the cheapest tier and stopping at the cheapest output you would ship.
 
 Cost and latency sizing (convention of this skill): model cost on the measured distribution of input and output tokens per task, including retries and cache behaviour, not on an average request; set latency targets on a high percentile (for example p95), not on the mean.
 
@@ -91,3 +108,5 @@ Conventions of this skill:
 7. Anthropic documentation, Prompting best practices: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/be-clear-and-direct
 8. Anthropic documentation, Increase output consistency: https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/increase-consistency
 9. Anthropic documentation, Structured outputs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+10. Anthropic documentation, Programmatic tool calling: https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling
+11. Anthropic documentation, Effort: https://platform.claude.com/docs/en/build-with-claude/effort

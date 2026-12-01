@@ -49,6 +49,34 @@ Conventions of this skill, consistent with the sources:
 - Pin model versions where the provider offers dated or versioned identifiers; floating aliases can change behaviour without a code change [4]. Treat an upgrade as a change that must pass the gate. Teams with evals can evaluate a new model in days instead of weeks [2].
 - Track latency, token usage, cost per task and error rate on the fixed task bank; they come for free once evals exist [2].
 
+### Evaluate agent configuration like code
+
+Instructions files, packaged procedures (skills) and lifecycle hooks steer what an agent does, so a change to them deserves the regression testing that code gets. Conventions of this skill, consistent with [2]:
+- **Build the suite from real work**: 20 to 50 recent tasks with their accepted outcome, each written as a prompt plus checks (tests pass, lint clean, existing tests untouched, policy scripts pass, behaviour unchanged).
+- **Run it on a schedule and on every change to the configuration**, and gate the merge on the pass rate; a configuration change that lowers it gets reviewed before it lands.
+- **Replay the task from the commit before it was done**: check out that commit, copy in the configuration under test, and let the agent work on the old code under the new configuration.
+- **Keep the agent away from its own checks**: remove the eval files from the run's workspace, grade from a copy made before the run, and fail any run that changes files outside an allowed list (build files, test scripts, the checks themselves).
+- **Do not skip what you are testing.** Fast-start options that skip loading instructions, procedures or hooks make the run cheaper and the eval meaningless.
+- **Prefer behavioural checks over label-based ones.** A check that exercises the code with a crafted input (for example, calls an endpoint with a fake record and searches the logs for the whole response) catches leaks that a scan for tagged fields misses, such as personal data inside a free-text field.
+- **Every production incident becomes a permanent eval**, written by the team that owned the incident. Treat the suite as live: retire cases that no longer discriminate between configurations and add new ones from monitoring.
+
+### Verify in proportion to supervision
+
+Conventions of this skill for agent runs nobody watched (unattended, scheduled or pipeline runs):
+- **Start from the change, not the summary.** Read the diff or the changed records, first the ones the plan named, then anything outside it; a tidy summary is not evidence.
+- **Make the checks a gate the agent cannot skip**: tests and type checks run deterministically before the agent may finish, and a failure is fed back for the agent to fix.
+- **Protect the checks themselves.** For a bug fix, write the failing test first, confirm it fails for the expected reason, commit it, then forbid edits to test files while the fix is made.
+- **Judge headless runs by their machine-readable result and exit code**, not by prose.
+- **Get a cold second opinion** on anything that matters: a reviewer context that did not produce the work.
+
+### Automated review in the change pipeline
+
+Conventions of this skill, where a model reviews changes before merge:
+- Write the review policy as a versioned file: the passes to run (for example bugs, security, conformance to the written specification and plan), what counts as blocking versus minor, a cap on minor findings, and what to skip (generated files, anything other checks already enforce).
+- Findings inform; a human approves. The agent that authored a change must not be able to approve it, and branch protection should still require an owner's approval.
+- A finding that recurs becomes a line in the agent's standing instructions, so the mistake is prevented rather than caught again.
+- Rate findings periodically and tune the policy; measure time to first review and defects caught before merge against those found in production.
+
 ## 6. Beyond automated evals
 
 Automated evals are one input. A complete picture combines production monitoring, user feedback, A/B tests, manual transcript review and systematic human studies; the most effective teams use automated evals for fast iteration, production monitoring as ground truth, and periodic human review for calibration [2].
@@ -82,6 +110,15 @@ Design conventions of this skill:
 - **Define a fallback chain** per step, for example another model tier, another region or provider route, a cached or templated answer, or a queued task with a human handoff. Each fallback must pass the same evals and controls as the primary path.
 - **Size `max_tokens` per step** from the measured output distribution, leaving room for reasoning tokens where they count toward the limit, and handle truncation explicitly.
 - **Smooth traffic**: queue and rate-limit on your side, ramp new workloads gradually, and keep cache hits high since cached input may count differently against limits.
+- **Contain tool failures inside the loop**: when several tool calls run in one turn, return a failed call as an error result that says what to try next, instead of raising and losing the results of the calls that succeeded [11].
+
+### Latency of tool-using agents
+
+Facts from the Anthropic documentation, which may change [11], [12]:
+- A model can request several independent tool calls in one response; the application can run them concurrently and must return one result per call. Returning all results together in the next message keeps the model calling tools in parallel; splitting them across messages teaches it to call one at a time.
+- Streaming delivers the tool's name before its arguments, so an interface can show which step is running instead of a blank wait.
+
+A convention of this skill: run concurrently only calls that read and do not depend on each other; keep writes and ordered operations sequential.
 
 ## 7. Readiness verdict
 
@@ -102,3 +139,5 @@ A convention of this skill. Issue one of:
 8. Martin Fowler, "CircuitBreaker": https://martinfowler.com/bliki/CircuitBreaker.html
 9. Anthropic documentation, Messages API (`max_tokens`, stop reasons): https://platform.claude.com/docs/en/api/messages
 10. Ron Kohavi, Diane Tang, Ya Xu, "Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing", Cambridge University Press (2020): https://experimentguide.com/
+11. Anthropic documentation, Parallel tool use: https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+12. Anthropic documentation, Fine-grained tool streaming: https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming

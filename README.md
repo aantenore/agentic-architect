@@ -117,7 +117,7 @@ The plugin version is set only in `.claude-plugin/plugin.json`; bump it together
 ## Limitations
 
 - Guidance, not an oracle: designs still need your evals on your data.
-- Product facts (model names, prices, parameters, SDK features) change quickly. Files marked as dated, such as `references/harness/ecosystem-2026.md` and `references/harness/provider-api-patterns.md`, should be checked against current official documentation.
+- Product facts (model names, prices, parameters, SDK features) change quickly. Files marked as dated, such as `references/harness/ecosystem-2026.md`, `references/harness/provider-api-patterns.md` and `references/architect/claude-platform-2026.md`, should be checked against current official documentation.
 - Regulatory content (EU AI Act, NIST AI RMF) is design guidance, not legal advice.
 - The Python scripts under `references/context-engineering/*/scripts/` are illustrative examples, not maintained libraries.
 

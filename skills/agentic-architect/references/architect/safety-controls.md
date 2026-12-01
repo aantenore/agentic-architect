@@ -42,6 +42,53 @@ Design conventions of this skill:
 - **Identity and tenancy come from the server.** Derive the user, role and tenant from the authenticated session, never from text in the user message or model output; treat any client-supplied tenant identifier as a selector to verify, isolate data per tenant at the storage layer, and use per-tenant credentials or keys where isolation requires it [8].
 - **Pass the minimum data and keep it out of logs.** Send the model only the fields the step needs, prefer references over raw identifiers, and remove, mask or hash secrets and sensitive personal data before anything is logged; protect logs against tampering and restrict who can read them [9].
 
+### Layers of enforcement
+
+A convention of this skill, built on the enforcement points that agent runtimes expose (lifecycle hooks, managed settings, sandboxing) [10], [11], [12]. Rank each control by how it can be bypassed:
+
+| Layer | Example | Holds when |
+|---|---|---|
+| Advisory | Instructions, project memory files, packaged procedures (skills) | The model follows them, which is usually but not always |
+| Deterministic at the action | A lifecycle hook or policy check that runs before or after every matching tool call | Every action goes through the matched tool |
+| Deterministic at integration | A required check on the pull request or deployment pipeline | Every change reaches the branch or environment through that pipeline |
+| Organization-managed | Permission rules, hooks and server allowlists set centrally that local settings cannot widen | The managed configuration is deployed and enforced on every machine |
+| Operating system or network | Sandbox with filesystem and egress allowlists, credentials withheld from the process | The sandbox initializes; make that a precondition rather than optional |
+
+Rules that follow:
+- A rule that must always hold needs at least one deterministic layer. An advisory layer makes violations rare; a deterministic one makes them close to impossible.
+- Pair a check at the action with the same check at integration: an action-level check bound to file-edit tools does not fire when a shell command rewrites the file, and the integration check catches what arrived another way.
+- Tool permissions and sandboxing enforce one objective at two layers. A deny on a web-fetch tool does not stop a shell command from reaching the network; an OS-level egress allowlist does. Likewise, denying file tools access to a secrets path does not stop a shell command from reading it unless the sandbox withholds it.
+- Keep checks at the action fast and scoped to what changed; heavier checks (full test suite) belong at commit or integration.
+- A check that only reports after the fact (a hook that runs after the edit) cannot undo the action; it can feed the failure back so the agent corrects it.
+
+### Approval gates as code
+
+Conventions of this skill, consistent with the draft-and-commit rule above:
+- **Express each required human approval as a gate that runs before the action**: allow, ask the person running the session, or deny until an approval recorded elsewhere exists (an approved change ticket for this exact version, a release manager's sign-off). The agent must have no way to write the record the gate reads.
+- **Write the deny reason for the agent and the ask reason for the person.** A denial should name the route to approval so the agent can pass it on; an ask should state what the person is approving.
+- **In unattended runs nobody can answer an ask**, so treat it as a deny and decide where the approval comes from instead (for example a merged and reviewed change).
+- **Tier autonomy by environment**: free in development, gated in staging, release only through the recorded approval in production; let pre-approved, rehearsed operations such as rollback through without a new approval.
+- **Separate credentials and endpoints per environment.** Allowlists usually match a tool, not its arguments; one deployment endpoint per environment, each with its own scoped token, is what lets a rule tell staging from production.
+- **Place non-negotiable gates in the organization-managed layer** so an individual cannot switch them off, and log every gate decision with a timestamp.
+
+### Automatic approval by a classifier
+
+Some agent runtimes offer a mode where a separate model reviews each proposed action and blocks the ones that escalate beyond the request (production deploys, force pushes, piping downloads into a shell, sending data out, destroying pre-existing files). A convention of this skill: such a reviewer judges intent and danger, not correctness, so pair it with a correctness gate (tests that must pass before the agent may finish), and keep a mode that skips all checks for isolated, disposable environments only.
+
+### Shared agents with their own identity
+
+An agent that a team uses together (in a chat channel, a ticket queue or a repository) acts as itself, not as the person who asked [13]. Conventions of this skill:
+- **Give it its own account per connected system**, scoped to what the shared work needs, so every action is attributable to the agent and revocable in one place. Keep personal credentials for personal requests, with the person's consent each time.
+- **Attach credentials at a boundary the model cannot read**, such as an egress proxy that matches each request against rules and injects the credential; block requests that match no rule.
+- **Grant access per scope and resolve it deterministically.** When access is layered (organization, team, single channel), narrower scopes should only add; when two scopes hold a credential for the same host, define which one wins and do not fall back silently on an authorization failure.
+- **Membership is the access control.** Whoever can join a space where the agent holds credentials can use them; keep elevated credentials in restricted spaces and check for external members or guests.
+- **Preserve separation of duties.** If the agent authors a change on someone's request, that person must not be able to approve it alone; require a second reviewer.
+- **Distinguish behaviour settings from enforced limits.** "Reply only when mentioned" is guidance the agent follows; a spend limit, an access restriction or a disabled scope is enforced.
+
+### Access to connected systems
+
+A convention of this skill for connectors that let a model read or write another application on a user's behalf: treat availability (organization), entitlement (role or group) and authorization (the user's own account, or central provisioning through the identity provider) as separate gates, and grant read access before write. Write access lets the model change records as the user, so give it a named risk owner's sign-off, phase it in after a workflow has shown the need, and announce reductions in access because they break workflows built on it.
+
 ## 5. Human oversight
 
 - Route actions to a human by impact and reversibility, not by volume. OWASP recommends human approval for high-impact actions [1].
@@ -91,3 +138,9 @@ A control without an owner and an evidence artifact is a claim, not a control. A
 7. Anthropic, Claude's constitution: https://www.anthropic.com/constitution
 8. OWASP Cheat Sheet Series, Multi-Tenant Security: https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html
 9. OWASP Cheat Sheet Series, Logging: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+10. Claude Code documentation, Hooks: https://code.claude.com/docs/en/hooks
+11. Claude Code documentation, Sandboxing: https://code.claude.com/docs/en/sandboxing
+12. Claude Code documentation, Deploy managed settings: https://code.claude.com/docs/en/managed-settings
+13. Claude documentation, Work with Claude Tag (a shared agent in team chat channels): https://code.claude.com/docs/en/claude-tag
+
+Product-specific detail for these patterns (hook events and exit codes, permission modes, managed settings keys): `claude-platform-2026.md`.

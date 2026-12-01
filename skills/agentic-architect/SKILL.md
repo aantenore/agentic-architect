@@ -93,12 +93,13 @@ Paths are relative to this skill directory. `ce/<name>` means `references/contex
 
 | Problem | Read |
 |---|---|
-| Who owns each step; workflow vs agent vs multi-agent; fan-out and synthesis; framework choice; tool design principles | `references/architect/patterns-and-decomposition.md` |
-| Context budget, retrieval vs live state, chunking and indexing, prompt caching, prompt techniques and output structure, model choice, cost and latency sizing | `references/architect/context-retrieval-caching.md` |
-| OWASP LLM risks, prompt injection, confabulation, model safety vs application policy, identity and tenancy, logging hygiene, fail-closed, human oversight, fairness and decision reconstruction, NIST AI RMF, EU AI Act, compliance register | `references/architect/safety-controls.md` |
-| Success criteria, graders, capability vs regression suites, change gates, observability, online experiments, retries, circuit breakers, fallbacks, rollout, readiness | `references/architect/evals-and-production.md` |
-| Requirements and assumptions, feasibility, explaining decisions, service objectives and alerting, handover documentation, measuring value, hosting region, runbooks, team adoption | `references/architect/lifecycle-and-operations.md` |
+| Who owns each step; workflow vs agent vs multi-agent; fan-out and synthesis; sub-agents and parallel sessions; framework choice; tool design and tool-selection evals | `references/architect/patterns-and-decomposition.md` |
+| Context budget, retrieval vs live state, chunking and indexing, prompt caching, keeping tool results out of context, prompt techniques and output structure, model choice, effort vs model, cost and latency sizing | `references/architect/context-retrieval-caching.md` |
+| OWASP LLM risks, prompt injection, confabulation, model safety vs application policy, layers of enforcement, approval gates as code, classifier auto-approval, shared agents with their own identity, connector access, identity and tenancy, logging hygiene, fail-closed, human oversight, fairness and decision reconstruction, NIST AI RMF, EU AI Act, compliance register | `references/architect/safety-controls.md` |
+| Success criteria, graders, capability vs regression suites, change gates, evals for agent configuration, verifying unsupervised runs, automated change review, observability, online experiments, retries, circuit breakers, fallbacks, tool-call latency, rollout, readiness | `references/architect/evals-and-production.md` |
+| Requirements and assumptions, feasibility, explaining decisions, service objectives and alerting, statistical triggers and tiered autonomy, handover documentation, measuring value, hosting region, runbooks, team adoption, organization rollout (visibility and retention, spend, shared customizations) | `references/architect/lifecycle-and-operations.md` |
 | Review a design; write a decision record | `references/architect/review-checklist.md` |
+| Claude-specific controls and features (API tools, caching, Managed Agents, Claude Code hooks, permission modes, managed settings, automation, plugins, organization controls), dated | `references/architect/claude-platform-2026.md` |
 
 ### Harness
 
@@ -171,7 +172,7 @@ Default structure for advice that is none of the above: scope, model versus code
 
 ## 8. Gotchas
 
-- Product facts (prices, parameter names, model identifiers, limits, availability) change. `references/harness/ecosystem-2026.md` and `references/harness/provider-api-patterns.md` are dated; verify against current official documentation.
+- Product facts (prices, parameter names, model identifiers, limits, availability) change. `references/harness/ecosystem-2026.md`, `references/harness/provider-api-patterns.md` and `references/architect/claude-platform-2026.md` are dated; verify against current official documentation.
 - Not knowing the steps yet is not the same as steps that cannot be enumerated; sample real cases first.
 - Compaction must not drop approval state, the active plan or loaded rules.
 - Do not put timestamps, request ids or other volatile values at the start of a cacheable prompt.

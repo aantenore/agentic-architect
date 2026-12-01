@@ -66,6 +66,14 @@ Agents are typically models using tools in a loop, so the tool set and its docum
 - Keep responses token-efficient: pagination, filtering, sensible truncation defaults, and error messages that tell the model how to recover.
 - Prompt-engineer tool names, descriptions and parameters as carefully as the system prompt, and evaluate tools with realistic tasks.
 
+The model sees only the definition and the results it gets back, never the code behind a tool, so a wrong tool choice is first a definition problem. Conventions of this skill, consistent with [4] and [7]:
+- **Write descriptions that discriminate.** Several sentences per tool: what it does, when to use it and when not to, what each parameter means, and what it does not return, naming the tool to use instead.
+- **Put formats where the model reads them.** State identifier formats in the parameter description and add input examples where the API supports them; normalize partial identifiers before the call, not after.
+- **Merge tools that overlap.** Several thin tools returning one field each force the model to guess; one tool with a parameter selecting the fields removes the guess.
+- **Measure tool selection with a labelled eval**: realistic questions, each labelled with the expected calls, run before and after a definition change on the same model.
+- **Fix only the part at fault**: wrong tool or too many calls points at descriptions and overlap; wrong argument type or format points at the schema and examples.
+- **Choose the integration owner deliberately.** Your own systems are tools you write and maintain; repeatable procedures are instructions packaged as skills; third-party services are better consumed through servers their providers maintain (for example MCP), scoped down to the operations the use case needs.
+
 Implementation detail lives in `../harness/tools-and-permissions.md` and `../context-engineering/tool-design/guide.md`.
 
 ## 7. Fan-out and synthesis
@@ -82,6 +90,30 @@ Design conventions of this skill that follow:
 - **Propagate one trace or correlation id** to every worker so a single run can be reconstructed end to end.
 - **Gate irreversible actions after synthesis**, not inside individual workers, and apply the same approval rules as a single-agent design (`safety-controls.md`).
 
+## 8. Delegating to sub-agents and parallel sessions
+
+A sub-agent works in its own context window and returns only a summary; the main thread gains a clean context and loses sight of how the result was reached [2], [8]. That trade decides when delegation helps.
+
+Decision rule (convention of this skill): **does the main thread need the intermediate work?** If only the result matters, delegate; if each step depends on what the previous one discovered, keep it in one thread.
+
+| Delegation fits | Delegation hurts |
+|---|---|
+| Research and exploration that would flood the main context with files read along the way | Personas that only claim expertise ("you are a senior X"): they add no capability the main thread lacks |
+| Review of finished work by a context that did not write it, so it judges the work rather than the history of the work | Chains of workers where each step depends on the previous one's discoveries (reproduce, then diagnose, then fix): detail is lost at every handoff |
+| Steps that need a different system prompt or a narrower tool set than the main thread | Running tests or builds whose full output the main thread needs to diagnose failures |
+
+Designing a delegated worker (conventions of this skill, consistent with [6] and [8]):
+- **The worker's description steers two things**: when the coordinator delegates, and what it writes in the delegation prompt. Put instructions there that the coordinator must pass on (for example "name the exact files to review").
+- **Define the output format in the worker's instructions.** It gives the worker a stopping point and the coordinator something it can check; workers without one tend to run long.
+- **Ask for obstacles explicitly**: workarounds found, commands that needed special flags, environment quirks. Otherwise the coordinator pays to rediscover them.
+- **Grant the fewest tools**: read and search for research, read plus diff inspection for review, write access only for workers whose job is to change things.
+- **Do not assume inheritance.** A fresh worker does not see instructions or procedures the coordinator already loaded; list what it must load, or give it the means to load it.
+
+Parallel sessions are a different tool: independent full agents, each in an isolated workspace (for example a separate version-control worktree and branch), coordinated only by the person steering them. Conventions of this skill:
+- Split work by the files or resources it touches; tasks that share files run in one session, one after another.
+- Start with two or three sessions and add more only while review keeps up; the ceiling is review capacity, not compute.
+- Put controls in shared configuration (permissions, hooks, instructions) so they apply to every session, and attribute each session's actions to the person who started it.
+
 ## Sources
 
 1. Anthropic, "Building effective agents": https://www.anthropic.com/engineering/building-effective-agents
@@ -90,3 +122,5 @@ Design conventions of this skill that follow:
 4. Anthropic, "Writing effective tools for agents": https://www.anthropic.com/engineering/writing-tools-for-agents
 5. Regulation (EU) 2024/1689 (AI Act), Article 14 Human oversight: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
 6. Anthropic, "How we built our multi-agent research system": https://www.anthropic.com/engineering/multi-agent-research-system
+7. Anthropic documentation, Define tools: https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use
+8. Claude Code documentation, Subagents: https://code.claude.com/docs/en/sub-agents

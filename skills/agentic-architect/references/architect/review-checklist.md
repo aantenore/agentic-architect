@@ -15,6 +15,7 @@ Answer each item yes, no or not applicable. For every "no", give the consequence
 - [ ] Every requirement traces to a source; unconfirmed assumptions are labelled with an owner (see `lifecycle-and-operations.md`).
 - [ ] Feasibility was checked against context size, missing knowledge, error tolerance and cost at production volume, and the deciding constraint is named.
 - [ ] In fan-out designs, synthesis checks that every dispatched unit returned, and missing or failed units are retried or reported.
+- [ ] Work is delegated to sub-agents only where the intermediate work does not matter to the main thread; delegated workers have a defined output format and the fewest tools, and parallel sessions are isolated and split by the files they touch.
 
 ## Group 2: Tools and context (see `context-retrieval-caching.md`)
 
@@ -26,6 +27,8 @@ Answer each item yes, no or not applicable. For every "no", give the consequence
 - [ ] Model per step is chosen and confirmed by evals; cost is modelled on the token distribution, latency on a high percentile.
 - [ ] Prompt technique matches the task (instructions first, examples for format, reasoning only where it helps); hard rules are enforced by the output structure and validated in code.
 - [ ] Chunking follows document structure, the index type follows the query mix, and a retrieval eval exists.
+- [ ] Tool descriptions say when not to use each tool, overlapping tools are merged, and tool selection is measured with a labelled eval.
+- [ ] Input tokens per request are measured, and caching or code-side aggregation of tool results is applied to the part that dominates.
 
 ## Group 3: Safety (see `safety-controls.md`)
 
@@ -39,6 +42,9 @@ Answer each item yes, no or not applicable. For every "no", give the consequence
 - [ ] Every domain rule has an enforcement point in the application; none relies on the model's general safety training.
 - [ ] Identity and tenant come from the authenticated session; sensitive data is minimized in context and removed or masked before logging.
 - [ ] Outcomes are measured per relevant group, and any single decision can be reconstructed from the logs.
+- [ ] Every rule that must always hold has a deterministic enforcement layer, backed by a second check where the first can be bypassed (for example shell writes versus file-edit hooks, tool denies versus network egress).
+- [ ] Required human approvals are gates in code that read records the agent cannot write; unattended runs treat a pending approval as a denial; autonomy and credentials are separated per environment.
+- [ ] Shared agents act under their own scoped accounts, with credentials kept outside the model's reach, deterministic scope resolution and a second reviewer for changes they author.
 
 ## Group 4: Evals and operations (see `evals-and-production.md`)
 
@@ -53,6 +59,9 @@ Answer each item yes, no or not applicable. For every "no", give the consequence
 - [ ] Online experiments define the primary metric, guardrail metrics and sample size before they start.
 - [ ] Service objectives come from user-relevant indicators; each indicator has a threshold, owner and action, including alerts for slow quality drift.
 - [ ] A baseline of the target business metric was measured before launch.
+- [ ] Changes to agent configuration (instructions, procedures, hooks) run a regression suite that replays real tasks with the agent kept away from its own checks; each incident adds an eval.
+- [ ] Unattended runs are verified from the change itself, through checks the agent cannot skip or edit, and by a reviewer context that did not produce the work.
+- [ ] Monitoring-triggered agents use deterministic detection, and their permissions scale by tier from logging to read-only diagnosis to pre-approved routes.
 
 ## Group 5: Governance (only for regulated, high-impact or multi-team systems)
 
@@ -62,6 +71,7 @@ Answer each item yes, no or not applicable. For every "no", give the consequence
 - [ ] Reviews required on a schedule (audits, residency confirmation) are planned independently of metrics.
 - [ ] Processing region is set explicitly for every hosting route, and logs, caches and backups stay within the same boundary.
 - [ ] Documentation lets an engineer who was not involved make a safe change.
+- [ ] For organization rollouts: the content record, retention window, spend defaults and sharing posture were decided with their owners before first access.
 
 ## Decision record template
 

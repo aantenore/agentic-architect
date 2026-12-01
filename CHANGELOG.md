@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-01
+
+### Added
+
+- `references/architect/claude-platform-2026.md` (dated): Claude-specific detail behind the provider-neutral patterns. Covers API tools, caching, compaction and effort, Managed Agents, Claude Code hooks, permission modes, managed settings and sandbox, automation and review, skills and plugins, and organization controls.
+- Tool definitions that discriminate, tool-selection evals, and when to use sub-agents versus parallel sessions (`patterns-and-decomposition.md`).
+- Layers of enforcement, approval gates as code, classifier-based auto-approval, shared agents with their own identity, and access to connected systems (`safety-controls.md`).
+- Evals for agent configuration, verifying unsupervised runs, automated change review, and tool-call latency (`evals-and-production.md`).
+- Silent cache misses, keeping tool results out of context, and effort versus model (`context-retrieval-caching.md`).
+- Statistical triggers with tiered autonomy, rollout rings, and organization rollout decisions: visibility and retention, spend governance, and governance of shared customizations (`lifecycle-and-operations.md`).
+- Review checklist items for all of the above.
+
 ## [1.1.0] - 2026-11-26
 
 ### Added
